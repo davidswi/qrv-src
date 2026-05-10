@@ -1,0 +1,17 @@
+mainmenu "QRV-OS Configuration"
+
+choice
+    prompt "Target architecture"
+    default ARCH_RISCV
+config ARCH_RISCV
+    bool "RISC-V 64-bit (rv64g)"
+config ARCH_X86_64
+    bool "x86-64"
+endchoice
+
+config SMP
+    bool "Symmetric Multi-Processing (SMP)"
+    default y
+
+source "kernel/arch/riscv/Kconfig"
+source "kernel/Kconfig"

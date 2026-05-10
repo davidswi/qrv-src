@@ -1,0 +1,94 @@
+#! /bin/mksh
+#
+# QRV cpio-stage init.
+#
+# Role: bring up the bare minimum needed to find the disk, mount /usr,
+# and hand control over to the on-disk staged init.
+#
+# Modeled on Linux's initramfs/root-fs split:
+#   * modpkg.cpio      — brings up resmgrs, mounts /usr, then exits
+#   * /usr/sbin/sysinit/levelN.sh — the real system init lives here,
+#                                    editable without rebuilding the cpio
+#
+# If /usr cannot be mounted (no disk, no partition, wrong type), we
+# drop to a rescue shell rather than the on-disk script.
+#
+
+PATH=/bin:/sbin
+export PATH
+
+echo
+echo "***********************************"
+echo "* Welcome to QRV Operating System *"
+echo "***********************************"
+echo
+
+# ----------------------------------------------------------------------
+# Bring up logging and the bus.
+# /bin/pipe = pipe()/dup() resmgr — needed for $() command substitution.
+# ----------------------------------------------------------------------
+/bin/pipe &
+slogger
+pci-server -v
+
+# Pick the right serial driver based on the FDT /compatible string
+# (read from /sys/board, which the kernel populates from the FDT).
+read -r BOARD < /sys/board
+case "$BOARD" in
+    *sifive*)  serdrv=devc-sersifive ;;
+    *)         serdrv=devc-ser8250   ;;
+esac
+echo "Starting serial console ($serdrv)..."
+$serdrv
+# Hand the system console over from the SBI debug port (/dev/text) to
+# the interrupt-driven driver.  syscmd updates the path-mgr symlink for
+# new processes; the shell's exec redirect handles our own fds.
+syscmd reopen /dev/ser1
+exec </dev/ser1 >/dev/ser1 2>&1
+
+# ----------------------------------------------------------------------
+# Storage drivers.
+# ----------------------------------------------------------------------
+echo
+echo "Probing for NVMe..."
+devb-nvme
+
+# ----------------------------------------------------------------------
+# Mount /usr from the partition specified by mainfs= on the kernel
+# cmdline.  Use `read` rather than $(...) so we don't depend on the
+# pipe service being fully up yet.
+# ----------------------------------------------------------------------
+mainfs=
+read -r CMDLINE < /sys/cmdline
+for arg in $CMDLINE; do
+    case "$arg" in
+        mainfs=*) mainfs=${arg#mainfs=} ;;
+    esac
+done
+
+mount_ok=0
+if [[ -n "$mainfs" ]]; then
+    echo
+    echo "Mounting $mainfs on /usr..."
+    if mount -t qrv "$mainfs" /usr; then
+        mount_ok=1
+    else
+        echo "WARNING: mount of $mainfs at /usr failed (rc=$?)"
+    fi
+else
+    echo
+    echo "WARNING: no mainfs= on kernel cmdline"
+fi
+
+# ----------------------------------------------------------------------
+# Hand off.  On success: /usr/sbin/sysinit/level1.sh takes over.
+# On failure: rescue shell straight from the cpio.
+# ----------------------------------------------------------------------
+if (( mount_ok )) && [[ -x /usr/sbin/sysinit/level1.sh ]]; then
+    exec /usr/sbin/sysinit/level1.sh
+fi
+
+echo "*** /usr unavailable — dropping to rescue shell ***"
+echo "Use 'shutdown' to power off."
+echo
+exec /bin/mksh -l

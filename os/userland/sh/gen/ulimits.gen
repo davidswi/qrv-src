@@ -1,0 +1,45 @@
+/*
+ * QRV System Shell, based on mksh
+ *
+ * Copyright (c) 19xx pdksh authors
+ * Copyright (c) 2002-2025 Thorsten Glaser <tg@mirbsd.org>
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#ifndef RLIMITS_OPTCS
+#if defined(RLIMITS_DEFNS)
+#elif defined(RLIMITS_ITEMS)
+#define FN(lname,lg,ls,lw,lopt) (const struct limits *)(&rlimits_ ## lg),
+#endif
+#ifndef F0
+#define F0 FN
+#endif
+#ifdef KSH_UL_GFIL
+FN("file(blocks)", KSH_UL_GFIL, KSH_UL_SFIL, KSH_UL_WFIL, 'f')
+#endif
+#ifdef KSH_UL_GBRK
+FN("data(KiB)", KSH_UL_GBRK, 0, Nee, 'd')
+#endif
+#ifdef KSH_UL_GDES
+FN("nofiles(descriptors)", KSH_UL_GDES, 0, Nee, 'n')
+#endif
+#undef F0
+#undef FN
+#undef RLIMITS_DEFNS
+#undef RLIMITS_ITEMS
+#endif
+#ifdef RLIMITS_OPTCS
+"a"
+#ifdef KSH_UL_GBRK
+"d"
+#endif
+#ifdef KSH_UL_GFIL
+"f"
+#endif
+"H"
+#ifdef KSH_UL_GDES
+"n"
+#endif
+"S"
+#undef RLIMITS_OPTCS
+#endif

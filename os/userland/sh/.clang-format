@@ -1,0 +1,50 @@
+# QRV System Shell, based on mksh
+#
+# Adaptation for QRV: Copyright (c) 2026 Yuri Zaporozhets <yuriz@qrv-systems.net>
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Project house style: K&R with 4-space indents, no literal TABs,
+# <= 100 chars per line.
+---
+Language: Cpp
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+
+# K&R: function definitions get their brace on the next line,
+# control statements share the line.
+BreakBeforeBraces: Linux
+
+# K&R: return type on its own line for function *definitions*.
+BreakAfterReturnType: TopLevelDefinitions
+
+# Disallow squeezed-into-one-line constructs.
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+
+# Pointers: `int *p;` (binding to the variable) — matches existing QRV code.
+PointerAlignment: Right
+DerivePointerAlignment: false
+
+# Operators: keep simple.
+AlignTrailingComments: true
+AlignAfterOpenBracket: Align
+ContinuationIndentWidth: 4
+IndentCaseLabels: false
+SpaceBeforeParens: ControlStatements
+
+# Don't auto-sort #includes — mksh has subtle ordering requirements.
+SortIncludes: false
+
+# Keep mksh's macro-heavy code readable.
+AlignConsecutiveMacros: false
+SpaceAfterCStyleCast: false
+
+# Avoid clang-format reflowing comments aggressively.
+ReflowComments: false

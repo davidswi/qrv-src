@@ -1,0 +1,143 @@
+menu "Kernel"
+
+config PROCESSORS_MAX
+    int "Maximum number of CPUs"
+    default 8
+
+config TIMER_HZ
+    int "Timer tick rate (Hz)"
+    default 1000
+    help
+      Frequency of the kernel timer tick in Hz. This controls the
+      scheduling granularity and timeslice length.
+
+        1000 = 1 ms tick (default, good for interactive/debug)
+         250 = 4 ms tick (lower overhead)
+         100 = 10 ms tick (traditional Unix)
+
+config KERNEL_MODULE_LOADER
+    bool "In-kernel ELF module loader (kerlink)"
+    default y
+    help
+      Enable the in-kernel ELF linker for dynamically loading .qkx
+      modules (e.g. taskman.qkx) from the CPIO modpkg.
+      This requires the two-pass ksymtab build during kernel linking.
+
+      When disabled, the kernel is linked in a single pass and expects
+      the task manager to be statically linked or launched as a plain
+      ELF executable.
+
+      If unsure, say Y.
+
+config SMP_MSGOPT
+    bool "SMP lockless message transfer optimization"
+    default n
+    depends on SMP
+    help
+      Allow cross-CPU message transfers without holding the kernel lock.
+      Threads in mid-transfer are marked with QRV_ITF_MSG_DELIVERY so
+      other CPUs skip them.  Requires careful validation — disabled by
+      default until the inkernel lock is relaxed.
+
+config INSTRUMENTATION
+    bool "Kernel instrumentation (trace events)"
+    default n
+    help
+      Enable the kernel instrumentation framework for trace event
+      logging.  Used by tracelogger and performance analysis tools.
+
+config STALL_DETECTOR
+    bool "Kernel stall detector (boot-hang watchdog)"
+    default n
+    help
+      Add a lightweight watchdog that fires from clock_handler when
+      forward progress (approximated by kprintf output) stops for more
+      than ~500 ms.  On fire, dumps per-CPU active thread (pid/tid/
+      state/pc/ra/sp/syscall/blocked_on) + every process's thread
+      states + the inkernel lock value, then disarms.
+
+      Useful for debugging silent daemon-spawn hangs where the kernel
+      deadlocks without any crash output.  Runs on every CPU's clock
+      ISR *before* the am_inkernel() bailout, so it still fires when
+      the current CPU is stuck inside a kernel critical section.
+
+      Adds a small global counter bumped on every kprintf call plus
+      a short check per timer tick.  Safe to leave on; turn off when
+      chasing microbenchmark regressions or shipping a release build.
+
+menu "Debugging"
+
+config TRACE_SYSCALLS
+    bool "Trace all syscalls (very verbose)"
+    default n
+    help
+      Print every syscall (number, name, a0-a2) to the kernel console,
+      both from U-mode ecalls and S-mode __kercall.  Extremely verbose —
+      use only for debugging the syscall dispatch path.
+
+config TRACE_TASKMAN_MSGS
+    bool "Trace taskman IPC message dispatch (very verbose)"
+    default n
+    help
+      Print every message/pulse received by taskman's dispatch loop,
+      and every reply sent via proc_status().  Shows rcvid, pid, tid,
+      message type on receive; rcvid and status on reply.
+      Extremely verbose — use only for debugging the IPC dispatch path.
+
+config ULTRA_VERBOSE
+    bool "Ultra-verbose kernel logging"
+    default n
+    help
+      Enable extra-verbose debug output in kernel, taskman, and physical
+      allocator.  Unifies former EXTRA_DEBUG, UBER_DEBUG, and PA_DEBUG
+      macros.  Very noisy — use only for deep debugging.
+
+config DEBUG_PRIL
+    bool "Priority list debugging"
+    default n
+    help
+      Use function calls instead of inline macros for pril_first/pril_next,
+      enabling breakpoints and tracing in the priority list code.
+
+config DEBUG_VECTOR
+    bool "Vector table validation"
+    default n
+    help
+      Enable extra validation in the kernel vector table operations.
+
+config SHOW_IDLE
+    bool "Display idle thread activity"
+    default n
+
+config COUNT_CYCLES
+    bool "CPU cycle counting"
+    default n
+
+config PSP_STARTUP
+    bool "Print syspage during startup"
+    default n
+
+config TRACKPMEM
+    bool "Track physical memory allocations"
+    default n
+    help
+      Enable allocation tracking in the physical memory allocator.
+
+config FDT_DEBUG
+    bool "FDT (device tree) debug output"
+    default n
+
+config KPRINTF_MAX_LIMIT
+    int "kprintf maximum output length"
+    default 256
+
+config KPRINTF_PAD_HEX_WITH_ZEROS
+    bool "Pad hex values with zeros"
+    default y
+
+config MAX_BOOTLINE_SIZE
+    int "Maximum boot command line size"
+    default 256
+
+endmenu
+endmenu

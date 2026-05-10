@@ -1,0 +1,64 @@
+/*-
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Copyright (c) 1990, 1993
+ *  The Regents of the University of California.  All rights reserved.
+ */
+
+#include <errno.h>
+#include <stdio.h>
+#include "local.h"
+
+int
+fflush(FILE *fp)
+{
+    int retval;
+
+    if (fp == NULL)
+        return _fwalk(__sflush);
+
+    if ((fp->_flags & (__SWR | __SRW)) == 0) {
+        errno = EBADF;
+        return EOF;
+    }
+
+    retval = __sflush(fp);
+    return retval;
+}
+
+/* Internal flush — no locking */
+int
+__fflush(FILE *fp)
+{
+    return __sflush(fp);
+}
+
+int
+__sflush(FILE *fp)
+{
+    unsigned char *p;
+    int n, t;
+
+    t = fp->_flags;
+    if ((t & __SWR) == 0)
+        return 0;
+
+    if ((p = fp->_bf._base) == NULL)
+        return 0;
+
+    n = (int)(fp->_p - p);
+    fp->_p = p;
+    fp->_w = t & (__SLBF | __SNBF) ? 0 : fp->_bf._size;
+
+    for (; n > 0; n -= t, p += t) {
+        t = _swrite(fp, (char *)p, n);
+        if (t <= 0) {
+            /* Reset _p even on error */
+            if (t < 0 && __sseek(fp, (fpos_t)0, SEEK_CUR) >= 0)
+                ;
+            fp->_flags |= __SERR;
+            return EOF;
+        }
+    }
+    return 0;
+}
